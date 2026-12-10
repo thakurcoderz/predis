@@ -364,6 +364,135 @@ class RedisStrategyTest extends PredisTestCase
     /**
      * @group disconnected
      */
+    public function testKeysForModuleCommands(): void
+    {
+        $strategy = $this->getClusterStrategy();
+        $commands = $this->getCommandFactory();
+
+        $arguments = [
+            'JSON.ARRAPPEND' => ['key', '$', '1'],
+            'JSON.ARRINDEX' => ['key', '$', '1'],
+            'JSON.ARRINSERT' => ['key', '$', 0, '1'],
+            'JSON.ARRLEN' => ['key'],
+            'JSON.ARRPOP' => ['key'],
+            'JSON.ARRTRIM' => ['key', '$', 0, 1],
+            'JSON.CLEAR' => ['key'],
+            'JSON.DEBUG' => ['MEMORY', 'key'],
+            'JSON.DEL' => ['key'],
+            'JSON.FORGET' => ['key'],
+            'JSON.GET' => ['key'],
+            'JSON.MERGE' => ['key', '$', '{}'],
+            'JSON.MGET' => [['{key}:1', '{key}:2'], '$'],
+            'JSON.MSET' => ['{key}:1', '$', '1', '{key}:2', '$', '2'],
+            'JSON.NUMINCRBY' => ['key', '$', 1],
+            'JSON.OBJKEYS' => ['key'],
+            'JSON.OBJLEN' => ['key'],
+            'JSON.RESP' => ['key'],
+            'JSON.SET' => ['key', '$', '{}'],
+            'JSON.STRAPPEND' => ['key', '$', '"a"'],
+            'JSON.STRLEN' => ['key'],
+            'JSON.TOGGLE' => ['key', '$'],
+            'JSON.TYPE' => ['key'],
+            'BF.ADD' => ['key', 'item'],
+            'BF.EXISTS' => ['key', 'item'],
+            'BF.INFO' => ['key'],
+            'BF.INSERT' => ['key', -1, -1, -1, false, false, 'item'],
+            'BF.LOADCHUNK' => ['key', 1, 'data'],
+            'BF.MADD' => ['key', 'item'],
+            'BF.MEXISTS' => ['key', 'item'],
+            'BF.RESERVE' => ['key', 0.01, 100],
+            'BF.SCANDUMP' => ['key', 0],
+            'CF.ADD' => ['key', 'item'],
+            'CF.ADDNX' => ['key', 'item'],
+            'CF.COUNT' => ['key', 'item'],
+            'CF.DEL' => ['key', 'item'],
+            'CF.EXISTS' => ['key', 'item'],
+            'CF.INFO' => ['key'],
+            'CF.INSERT' => ['key', -1, false, 'item'],
+            'CF.INSERTNX' => ['key', -1, false, 'item'],
+            'CF.LOADCHUNK' => ['key', 1, 'data'],
+            'CF.MEXISTS' => ['key', 'item'],
+            'CF.RESERVE' => ['key', 100],
+            'CF.SCANDUMP' => ['key', 0],
+            'CMS.INCRBY' => ['key', 'item', 1],
+            'CMS.INFO' => ['key'],
+            'CMS.INITBYDIM' => ['key', 10, 5],
+            'CMS.INITBYPROB' => ['key', 0.01, 0.01],
+            'CMS.MERGE' => ['{key}:dst', ['{key}:1', '{key}:2']],
+            'CMS.QUERY' => ['key', 'item'],
+            'TDIGEST.ADD' => ['key', 1.0],
+            'TDIGEST.BYRANK' => ['key', 1],
+            'TDIGEST.BYREVRANK' => ['key', 1],
+            'TDIGEST.CDF' => ['key', 1],
+            'TDIGEST.CREATE' => ['key'],
+            'TDIGEST.INFO' => ['key'],
+            'TDIGEST.MAX' => ['key'],
+            'TDIGEST.MERGE' => ['{key}:dst', ['{key}:1', '{key}:2']],
+            'TDIGEST.MIN' => ['key'],
+            'TDIGEST.QUANTILE' => ['key', 0.5],
+            'TDIGEST.RANK' => ['key', 1.0],
+            'TDIGEST.RESET' => ['key'],
+            'TDIGEST.REVRANK' => ['key', 1.0],
+            'TDIGEST.TRIMMED_MEAN' => ['key', 0.1, 0.9],
+            'TOPK.ADD' => ['key', 'item'],
+            'TOPK.INCRBY' => ['key', 'item', 1],
+            'TOPK.INFO' => ['key'],
+            'TOPK.LIST' => ['key'],
+            'TOPK.QUERY' => ['key', 'item'],
+            'TOPK.RESERVE' => ['key', 10],
+            'TS.ADD' => ['key', 1, 1.0],
+            'TS.ALTER' => ['key'],
+            'TS.CREATE' => ['key'],
+            'TS.CREATERULE' => ['{key}:src', '{key}:dst', 'avg', 10],
+            'TS.DECRBY' => ['key', 1.0],
+            'TS.DEL' => ['key', 0, 1],
+            'TS.DELETERULE' => ['{key}:src', '{key}:dst'],
+            'TS.GET' => ['key'],
+            'TS.INCRBY' => ['key', 1.0],
+            'TS.INFO' => ['key'],
+            'TS.MADD' => ['{key}:1', 1, 1.0, '{key}:2', 1, 2.0],
+            'TS.RANGE' => ['key', 0, 1],
+            'TS.READ' => ['key', 0],
+            'TS.REVRANGE' => ['key', 0, 1],
+        ];
+
+        foreach ($this->getExpectedCommands('keys-module') as $commandID) {
+            $command = $commands->create(str_replace('.', '', $commandID), $arguments[$commandID]);
+            $this->assertSame($strategy->getSlotByKey('key'), $strategy->getSlot($command), $commandID);
+        }
+    }
+
+    /**
+     * @group disconnected
+     */
+    public function testKeysForModuleCommandsAcrossSlots(): void
+    {
+        $strategy = $this->getClusterStrategy();
+        $commands = $this->getCommandFactory();
+
+        $arguments = [
+            'JSONMGET' => [['{key}:1', '{other}:2'], '$'],
+            'JSONMSET' => ['{key}:1', '$', '1', '{other}:2', '$', '2'],
+            'CMSMERGE' => ['{key}:dst', ['{key}:1', '{other}:2']],
+            'TDIGESTMERGE' => ['{key}:dst', ['{other}:1']],
+            'TSCREATERULE' => ['{key}:src', '{other}:dst', 'avg', 10],
+            'TSDELETERULE' => ['{key}:src', '{other}:dst'],
+            'TSMADD' => ['{key}:1', 1, 1.0, '{other}:2', 1, 2.0],
+        ];
+
+        foreach ($arguments as $commandID => $commandArguments) {
+            $command = $commands->create($commandID, $commandArguments);
+            $this->assertNull($strategy->getSlot($command), $commandID);
+        }
+
+        // JSON.DEBUG HELP has no key.
+        $command = $commands->create('JSONDEBUG', ['HELP']);
+        $this->assertNull($strategy->getSlot($command));
+    }
+
+    /**
+     * @group disconnected
+     */
     public function testKeysForHimportCommand(): void
     {
         $strategy = $this->getClusterStrategy();
@@ -852,8 +981,103 @@ class RedisStrategyTest extends PredisTestCase
             'VSETATTR' => 'keys-first',
             'VSIM' => 'keys-vector',
 
+            /* commands operating on JSON documents */
+            'JSON.ARRAPPEND' => 'keys-module',
+            'JSON.ARRINDEX' => 'keys-module',
+            'JSON.ARRINSERT' => 'keys-module',
+            'JSON.ARRLEN' => 'keys-module',
+            'JSON.ARRPOP' => 'keys-module',
+            'JSON.ARRTRIM' => 'keys-module',
+            'JSON.CLEAR' => 'keys-module',
+            'JSON.DEBUG' => 'keys-module',
+            'JSON.DEL' => 'keys-module',
+            'JSON.FORGET' => 'keys-module',
+            'JSON.GET' => 'keys-module',
+            'JSON.MERGE' => 'keys-module',
+            'JSON.MGET' => 'keys-module',
+            'JSON.MSET' => 'keys-module',
+            'JSON.NUMINCRBY' => 'keys-module',
+            'JSON.OBJKEYS' => 'keys-module',
+            'JSON.OBJLEN' => 'keys-module',
+            'JSON.RESP' => 'keys-module',
+            'JSON.SET' => 'keys-module',
+            'JSON.STRAPPEND' => 'keys-module',
+            'JSON.STRLEN' => 'keys-module',
+            'JSON.TOGGLE' => 'keys-module',
+            'JSON.TYPE' => 'keys-module',
+
+            /* commands operating on Bloom filters */
+            'BF.ADD' => 'keys-module',
+            'BF.EXISTS' => 'keys-module',
+            'BF.INFO' => 'keys-module',
+            'BF.INSERT' => 'keys-module',
+            'BF.LOADCHUNK' => 'keys-module',
+            'BF.MADD' => 'keys-module',
+            'BF.MEXISTS' => 'keys-module',
+            'BF.RESERVE' => 'keys-module',
+            'BF.SCANDUMP' => 'keys-module',
+
+            /* commands operating on Cuckoo filters */
+            'CF.ADD' => 'keys-module',
+            'CF.ADDNX' => 'keys-module',
+            'CF.COUNT' => 'keys-module',
+            'CF.DEL' => 'keys-module',
+            'CF.EXISTS' => 'keys-module',
+            'CF.INFO' => 'keys-module',
+            'CF.INSERT' => 'keys-module',
+            'CF.INSERTNX' => 'keys-module',
+            'CF.LOADCHUNK' => 'keys-module',
+            'CF.MEXISTS' => 'keys-module',
+            'CF.RESERVE' => 'keys-module',
+            'CF.SCANDUMP' => 'keys-module',
+
+            /* commands operating on Count-Min sketches */
+            'CMS.INCRBY' => 'keys-module',
+            'CMS.INFO' => 'keys-module',
+            'CMS.INITBYDIM' => 'keys-module',
+            'CMS.INITBYPROB' => 'keys-module',
+            'CMS.MERGE' => 'keys-module',
+            'CMS.QUERY' => 'keys-module',
+
+            /* commands operating on t-digest sketches */
+            'TDIGEST.ADD' => 'keys-module',
+            'TDIGEST.BYRANK' => 'keys-module',
+            'TDIGEST.BYREVRANK' => 'keys-module',
+            'TDIGEST.CDF' => 'keys-module',
+            'TDIGEST.CREATE' => 'keys-module',
+            'TDIGEST.INFO' => 'keys-module',
+            'TDIGEST.MAX' => 'keys-module',
+            'TDIGEST.MERGE' => 'keys-module',
+            'TDIGEST.MIN' => 'keys-module',
+            'TDIGEST.QUANTILE' => 'keys-module',
+            'TDIGEST.RANK' => 'keys-module',
+            'TDIGEST.RESET' => 'keys-module',
+            'TDIGEST.REVRANK' => 'keys-module',
+            'TDIGEST.TRIMMED_MEAN' => 'keys-module',
+
+            /* commands operating on Top-K sketches */
+            'TOPK.ADD' => 'keys-module',
+            'TOPK.INCRBY' => 'keys-module',
+            'TOPK.INFO' => 'keys-module',
+            'TOPK.LIST' => 'keys-module',
+            'TOPK.QUERY' => 'keys-module',
+            'TOPK.RESERVE' => 'keys-module',
+
             /* commands operating on time series */
-            'TS.READ' => 'keys-first',
+            'TS.ADD' => 'keys-module',
+            'TS.ALTER' => 'keys-module',
+            'TS.CREATE' => 'keys-module',
+            'TS.CREATERULE' => 'keys-module',
+            'TS.DECRBY' => 'keys-module',
+            'TS.DEL' => 'keys-module',
+            'TS.DELETERULE' => 'keys-module',
+            'TS.GET' => 'keys-module',
+            'TS.INCRBY' => 'keys-module',
+            'TS.INFO' => 'keys-module',
+            'TS.MADD' => 'keys-module',
+            'TS.RANGE' => 'keys-module',
+            'TS.READ' => 'keys-module',
+            'TS.REVRANGE' => 'keys-module',
 
             /* commands operating on HyperLogLog */
             'PFADD' => 'keys-first',

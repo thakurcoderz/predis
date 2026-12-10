@@ -1,6 +1,9 @@
 ## Changelog
 ## Unreleased
 
+### Fixed
+- Fixed JSON, Bloom filter, Cuckoo filter, Count-Min sketch, t-digest, Top-K and time series commands throwing `NotSupportedException` in cluster mode (#1095)
+
 ### Maintenance
 - Added testing with Redis 8.12 GA
 
